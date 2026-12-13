@@ -6,11 +6,19 @@ GatherAI is an AI-assisted coordination platform for group events such as retrea
 
 > Status: early-stage MVP that runs locally. Nothing is deployed, and no external service (Anthropic, Supabase, WhatsApp) is connected yet. See [Development status](#development-status).
 
+![Assistant proposing a ride plan and listing what it could not solve](docs/images/assistant-proposal.png)
+
+*The assistant in demo mode after a driver cancels. It proposes new rides, lists the people it could not place, and waits for approval. All names are fictional.*
+
+## The problem
+
+Organizers of community gatherings juggle chats, spreadsheets and calls. One cancellation can undo a whole ride plan. GatherAI tests one idea: people may trust an assistant with logistics if it reads live data, shows what it could not solve, and changes nothing without approval. That idea has not been validated with users yet.
+
 ## Features
 
 | Area | What works today |
 |---|---|
-| Organizer dashboard | Metrics computed from stored records, a "Needs your attention" list, an event switcher and recent activity |
+| Organizer dashboard ([screenshot](docs/images/overview.png)) | Metrics computed from stored records, a "Needs your attention" list, an event switcher and recent activity |
 | Participants | Add, edit, search and filter participants, change registration status, view requests in detail drawers, export CSV, delete a participant's data |
 | Public registration | Mobile-friendly form with consent, a honeypot, rate limits, duplicate protection and a private manage link |
 | Transportation | Vehicles, drivers, seats and pickup points. Assignments are checked against capacity and conflicts, and a driver who cancels is flagged automatically |
@@ -33,17 +41,20 @@ Without an API key the assistant runs in a **labeled rule-based demo mode** over
 
 ## Architecture
 
+```mermaid
+flowchart TD
+    Web["React SPA"] -->|Bearer token| Access["FastAPI<br/>membership and permission checks"]
+    Access --> Services["Services<br/>capacity and conflict rules"]
+    Access --> Agent["Organizer assistant<br/>17 permission-scoped tools"]
+    Agent -->|reads, validates| Services
+    Agent -->|creates only| Proposal["Pending proposal"]
+    Person["Organizer"] -->|approves| Workflow["Approval workflow<br/>recheck, then one transaction"]
+    Proposal --> Workflow
+    Workflow --> Services
+    Services --> DB[("SQLite locally<br/>PostgreSQL planned")]
 ```
-Browser: React SPA (Vite)            planned host: Vercel
-   |  HTTPS + Bearer token
-FastAPI API                          planned host: Render
-   |-- auth/access      server-side membership and permission checks
-   |-- services         deterministic validation and planning
-   |-- agents + tools   Anthropic tool loop, scoped to one event
-   |-- workflows        proposal approval, revalidation, execution
-   |-- messaging        simulator provider now, WhatsApp Business later
-Database: SQLite locally, PostgreSQL on Supabase (planned)
-```
+
+Vercel (web) and Render (API) are the planned hosts. Message delivery is simulated today, with WhatsApp Business as a later option.
 
 The backend is the only database client. Unauthorized events return 404 so their existence is not disclosed. Details are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -136,6 +147,10 @@ Known limitations: one ride per participant per event; no route or travel times;
 ## Documentation
 
 [PRD](docs/PRD.md) · [Architecture](docs/ARCHITECTURE.md) · [Database](docs/DATABASE.md) · [API](docs/API.md) · [AI agent spec](docs/AI_AGENT_SPEC.md) · [Design system](docs/DESIGN_SYSTEM.md) · [Security](docs/SECURITY.md) · [Test plan](docs/TEST_PLAN.md) · [Deployment](docs/DEPLOYMENT.md) · [Decisions](docs/DECISIONS.md) · [User guide](docs/USER_GUIDE.md) · [Portfolio case study](docs/PORTFOLIO_CASE_STUDY.md)
+
+## How it was built
+
+The code and documents were generated with Claude Code, directed by the project owner, who set the problem, scope, product rules and priorities. The specialist agent definitions are in [.claude/agents](.claude/agents), and the reasoning behind major choices is in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Data and privacy
 
